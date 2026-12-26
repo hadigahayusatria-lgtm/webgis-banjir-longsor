@@ -35,6 +35,23 @@
           <span class="px-2 py-1 rounded bg-rose-100 text-rose-800">● Ekstrem</span>
         </div>
       </div>
+      <div class="flex flex-col sm:flex-row gap-2 mb-3">
+  <input
+    type="text"
+    id="cariDaerah"
+    placeholder="Cari daerah (contoh: Ranca Bungur, Cisarua, Desa Bantarjaya)..."
+    onkeydown="if(event.key==='Enter') cariLokasiDaerah()"
+    class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-700"
+  />
+  <button
+    type="button"
+    onclick="cariLokasiDaerah()"
+    class="bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold px-4 py-2 rounded-lg shrink-0"
+  >
+    Cari Daerah
+  </button>
+</div>
+<div id="hasilPencarian" class="mb-3 space-y-1 text-xs"></div>
       <div id="map" class="w-full h-80 rounded-lg border border-slate-300 z-0"></div>
     </section>
 
@@ -106,14 +123,115 @@
     const layerTitik = L.layerGroup().addTo(map);
     let pinPilih = null;
 
-    map.on('click', (e) => {
-      const lat = e.latlng.lat.toFixed(5);
-      const lng = e.latlng.lng.toFixed(5);
-      document.getElementById('lat').value = lat;
-      document.getElementById('lng').value = lng;
-      if (pinPilih) map.removeLayer(pinPilih);
-      pinPilih = L.marker([lat, lng]).addTo(map).bindPopup('Titik analisis dipilih').openPopup();
-    });
+    map.on('click', async (e) => {
+  const lat = e.latlng.lat.toFixed(5);
+  const lng = e.latlng.lng.toFixed(5);
+
+  document.getElementById('lat').value = lat;
+  document.getElementById('lng').value = lng;
+
+  const inputNama = document.getElementById('namaLokasi');
+  if (inputNama) {
+    inputNama.value = 'Mencari nama lokasi...';
+  }
+
+  if (pinPilih) map.removeLayer(pinPilih);
+  pinPilih = L.marker([lat, lng])
+    .addTo(map)
+    .bindPopup('Titik analisis dipilih')
+    .openPopup();
+
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=16&addressdetails=1`;
+    const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+    const data = await res.json();
+
+    const addr = data.address || {};
+    const namaWilayah =
+      addr.village ||
+      addr.suburb ||
+      addr.hamlet ||
+      addr.town ||
+      addr.city_district ||
+      addr.city ||
+      addr.county ||
+      (data.display_name ? data.display_name.split(',')[0].trim() : '');
+
+    const labelFinal = namaWilayah || `Titik (${lat}, ${lng})`;
+    if (inputNama) {
+      inputNama.value = labelFinal;
+    }
+
+    if (pinPilih) {
+      pinPilih.bindPopup(`Titik analisis dipilih: <b>${labelFinal}</b>`).openPopup();
+    }
+  } catch (err) {
+    if (inputNama && inputNama.value === 'Mencari nama lokasi...') {
+      inputNama.value = '';
+    }
+  }
+});
+    async function cariLokasiDaerah() {
+  const input = document.getElementById('cariDaerah');
+  const wadahHasil = document.getElementById('hasilPencarian');
+  const query = input.value.trim();
+
+  if (!query) {
+    wadahHasil.innerHTML = '<p class="text-amber-700">Ketik nama daerah terlebih dahulu.</p>';
+    return;
+  }
+
+  wadahHasil.innerHTML = '<p class="text-slate-500">Mencari lokasi...</p>';
+
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(query)}`;
+    const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+    const data = await res.json();
+
+    if (!data.length) {
+      wadahHasil.innerHTML = '<p class="text-rose-600">Lokasi tidak ditemukan. Coba tambahkan nama kecamatan/kabupaten.</p>';
+      return;
+    }
+
+    wadahHasil.innerHTML = data.map((item, idx) => `
+      <button
+        type="button"
+        onclick="pilihHasilCari(${item.lat}, ${item.lon}, '${encodeURIComponent(item.display_name)}')"
+        class="w-full text-left px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition"
+      >
+        <span class="font-semibold text-slate-800">${idx + 1}. ${item.display_name}</span>
+      </button>
+    `).join('');
+  } catch (err) {
+    wadahHasil.innerHTML = '<p class="text-rose-600">Gagal memuat layanan pencarian. Periksa koneksi internet.</p>';
+  }
+}
+
+function pilihHasilCari(lat, lng, encodedName) {
+  const namaLengkap = decodeURIComponent(encodedName);
+  const namaSingkat = namaLengkap.split(',')[0].trim();
+  const teksKetik = document.getElementById('cariDaerah')?.value.trim();
+  const latFixed = parseFloat(lat).toFixed(5);
+  const lngFixed = parseFloat(lng).toFixed(5);
+
+  document.getElementById('lat').value = latFixed;
+  document.getElementById('lng').value = lngFixed;
+
+  const inputNama = document.getElementById('namaLokasi');
+  if (inputNama) {
+    inputNama.value = teksKetik || namaSingkat;
+  }
+
+  if (pinPilih) map.removeLayer(pinPilih);
+  pinPilih = L.marker([latFixed, lngFixed])
+    .addTo(map)
+    .bindPopup(`Titik analisis dipilih: <b>${inputNama ? inputNama.value : namaSingkat}</b>`)
+    .openPopup();
+
+  map.setView([latFixed, lngFixed], 14);
+  document.getElementById('hasilPencarian').innerHTML =
+    `<p class="text-emerald-700 font-medium">Lokasi dipilih: ${namaLengkap}</p>`;
+}
 
     function tambahMarker(lat, lng, nama, jenis, skor, status) {
       const color = warnaStatus[status] || '#3b82f6';
