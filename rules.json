@@ -1,0 +1,106 @@
+{
+  "metadata": {
+    "judul": "Basis Pengetahuan Risiko Banjir & Longsor (Bahasa Lapangan)",
+    "metode": "Forward Chaining + Weighted Scoring (Mapping Observasi Awam ke Jurnal)",
+    "catatan": "Label opsi disederhanakan untuk pelaporan warga awam; nilai skor tetap mengacu pada klasifikasi parameter jurnal."
+  },
+  "parameter": [
+    {
+      "kode": "P01",
+      "nama": "Kondisi Hujan Saat Ini",
+      "bobot": 0.30,
+      "opsi": [
+        { "label": "Gerimis atau hujan ringan sebentar", "catatan_jurnal": "Setara curah hujan ringan (< 20 mm/hari)", "skor": 0.2 },
+        { "label": "Hujan sedang, beberapa jam saja", "catatan_jurnal": "Setara 20–50 mm/hari", "skor": 0.5 },
+        { "label": "Hujan deras merata / seharian", "catatan_jurnal": "Setara 50–100 mm/hari", "skor": 0.8 },
+        { "label": "Hujan sangat deras terus-menerus / badai", "catatan_jurnal": "Setara ekstrem (> 100 mm/hari)", "skor": 1.0 }
+      ]
+    },
+    {
+      "kode": "P02",
+      "nama": "Bentuk Permukaan Lokasi",
+      "bobot": 0.25,
+      "opsi": [
+        { "label": "Datar atau agak cekung", "catatan_jurnal": "Lereng landai / area genangan (0–8%)", "skor": 0.3 },
+        { "label": "Menanjak ringan / perbukitan landai", "catatan_jurnal": "Lereng agak curam (8–25%)", "skor": 0.6 },
+        { "label": "Tanjakan curam / ada tebing di dekat lokasi", "catatan_jurnal": "Lereng curam (25–45%)", "skor": 0.85 },
+        { "label": "Tebing sangat terjal / jurang", "catatan_jurnal": "Lereng sangat curam (> 45%)", "skor": 1.0 }
+      ]
+    },
+    {
+      "kode": "P03",
+      "nama": "Lingkungan Sekitar",
+      "bobot": 0.20,
+      "opsi": [
+        { "label": "Banyak pohon besar & rimbun", "catatan_jurnal": "Hutan rapat / vegetasi lebat", "skor": 0.2 },
+        { "label": "Kebun campur, bambu, atau semak", "catatan_jurnal": "Tutupan sedang", "skor": 0.5 },
+        { "label": "Lahan terbuka / kebun gundul", "catatan_jurnal": "Lahan terbuka", "skor": 0.8 },
+        { "label": "Padat bangunan, aspal, & beton", "catatan_jurnal": "Permukiman padat / kedap air", "skor": 1.0 }
+      ]
+    },
+    {
+      "kode": "P04",
+      "nama": "Kondisi Tanah Bila Diinjak",
+      "bobot": 0.15,
+      "opsi": [
+        { "label": "Berpasir / air cepat meresap", "catatan_jurnal": "Infiltrasi tinggi", "skor": 0.2 },
+        { "label": "Tanah biasa, tidak terlalu becek", "catatan_jurnal": "Infiltrasi sedang", "skor": 0.5 },
+        { "label": "Tanah liat / lengket & lama kering", "catatan_jurnal": "Infiltrasi lambat", "skor": 0.8 },
+        { "label": "Sangat becek, retak, atau terasa amblas", "catatan_jurnal": "Jenuh air / rawan gerak massa", "skor": 1.0 }
+      ]
+    },
+    {
+      "kode": "P05",
+      "nama": "Saluran Air & Dekat Sungai",
+      "bobot": 0.10,
+      "opsi": [
+        { "label": "Got lancar & jauh dari sungai", "catatan_jurnal": "Drainase baik", "skor": 0.2 },
+        { "label": "Got agak penuh tapi masih mengalir", "catatan_jurnal": "Drainase cukup", "skor": 0.5 },
+        { "label": "Got mampet / air mulai naik ke jalan", "catatan_jurnal": "Drainase buruk", "skor": 0.8 },
+        { "label": "Di bantaran sungai / air sudah meluap", "catatan_jurnal": "Zona luapan aktif", "skor": 1.0 }
+      ]
+    }
+  ],
+  "aturan_risiko": [
+    {
+      "status": "RENDAH",
+      "min": 0,
+      "max": 39.99,
+      "warna": "#10b981",
+      "rekomendasi": [
+        "Pantau cuaca seperti biasa dan jaga got tetap bersih.",
+        "Pertahankan pohon peneduh di sekitar rumah."
+      ]
+    },
+    {
+      "status": "SEDANG",
+      "min": 40,
+      "max": 64.99,
+      "warna": "#f59e0b",
+      "rekomendasi": [
+        "Waspada jika hujan berlanjut lebih dari 2 jam.",
+        "Bersihkan sampah di saluran air dan cek apakah ada rembesan di tebing."
+      ]
+    },
+    {
+      "status": "TINGGI",
+      "min": 65,
+      "max": 84.99,
+      "warna": "#f97316",
+      "rekomendasi": [
+        "Siapkan barang penting & pantau tinggi muka air bersama warga.",
+        "Jauhi kaki tebing atau bantaran sungai untuk sementara."
+      ]
+    },
+    {
+      "status": "EKSTREM",
+      "min": 85,
+      "max": 100,
+      "warna": "#e11d48",
+      "rekomendasi": [
+        "Segera mengungsi ke titik aman terdekat.",
+        "Hubungi RT/RW, BPBD, atau posko darurat setempat."
+      ]
+    }
+  ]
+}

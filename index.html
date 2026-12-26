@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistem Pakar Risiko Banjir & Longsor | WebGIS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+  <nav class="bg-slate-900 text-white shadow">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
+      <div>
+        <h1 class="font-bold text-lg">SIPAKAR BANJIR & LONGSOR</h1>
+        <p class="text-xs text-slate-300">Sistem Pakar Penilaian Risiko Banjir & Longsor berbasis WebGIS</p>
+      </div>
+      <span class="text-xs bg-emerald-600 px-3 py-1 rounded-full font-semibold">Berbasis JSON & GeoJSON</span>
+    </div>
+  </nav>
+
+  <main class="max-w-6xl mx-auto px-4 py-8 space-y-8">
+    <!-- Peta -->
+    <section class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
+      <div class="flex flex-col md:flex-row md:justify-between md:items-center mb-4 gap-2">
+        <div>
+          <h2 class="text-lg font-bold">Peta Sebaran Titik Pantauan & Pilih Lokasi</h2>
+          <p class="text-xs text-slate-500">Klik marker untuk detail, atau klik area mana saja di peta untuk mengisi koordinat analisis.</p>
+        </div>
+        <div class="flex flex-wrap gap-2 text-xs font-semibold">
+          <span class="px-2 py-1 rounded bg-emerald-100 text-emerald-800">● Rendah</span>
+          <span class="px-2 py-1 rounded bg-amber-100 text-amber-800">● Sedang</span>
+          <span class="px-2 py-1 rounded bg-orange-100 text-orange-800">● Tinggi</span>
+          <span class="px-2 py-1 rounded bg-rose-100 text-rose-800">● Ekstrem</span>
+        </div>
+      </div>
+      <div id="map" class="w-full h-80 rounded-lg border border-slate-300 z-0"></div>
+    </section>
+
+    <!-- Form & Hasil -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      <section class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm space-y-4">
+        <h2 class="text-lg font-bold border-b pb-2">Input Parameter Lokasi</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1">Nama Lokasi</label>
+            <input type="text" id="namaLokasi" placeholder="Contoh: Desa Bantarjaya" class="w-full border rounded-lg px-3 py-2 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">Jenis Bahaya Utama</label>
+            <select id="jenisBahaya" class="w-full border rounded-lg px-3 py-2 text-sm">
+              <option value="Potensi Banjir">Potensi Banjir</option>
+              <option value="Potensi Longsor">Potensi Longsor</option>
+              <option value="Banjir & Longsor">Banjir & Longsor</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-lg border text-xs">
+          <div>
+            <label class="font-semibold block mb-1">Latitude</label>
+            <input type="text" id="lat" value="-6.5971" class="w-full border rounded px-2 py-1 font-mono bg-white">
+          </div>
+          <div>
+            <label class="font-semibold block mb-1">Longitude</label>
+            <input type="text" id="lng" value="106.8019" class="w-full border rounded px-2 py-1 font-mono bg-white">
+          </div>
+        </div>
+
+        <div id="formParameter" class="space-y-3"></div>
+
+        <button onclick="hitungRisiko()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 rounded-lg shadow">
+          Analisis Risiko & Tambahkan ke Peta
+        </button>
+      </section>
+
+      <!-- Panel Hasil & Log -->
+      <section class="space-y-6">
+        <div id="kotakHasil" class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
+          <h2 class="text-lg font-bold border-b pb-2 mb-3">Hasil Analisis Pakar</h2>
+          <p class="text-sm text-slate-500">Pilih parameter di sebelah kiri lalu klik tombol <b>Analisis Risiko</b> untuk melihat skor dan rekomendasi.</p>
+        </div>
+
+        <div class="bg-slate-900 text-emerald-300 p-5 rounded-xl font-mono text-xs space-y-1 shadow-sm">
+          <p class="text-white font-bold mb-2">// Inference Log (Transparansi Rumus):</p>
+          <div id="logPerhitungan" class="space-y-1 text-slate-300">Menunggu input analisis...</div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    let rulesData = null;
+    const map = L.map('map').setView([-6.72, 107.0], 9);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    const warnaStatus = {
+      'RENDAH': '#10b981',
+      'SEDANG': '#f59e0b',
+      'TINGGI': '#f97316',
+      'EKSTREM': '#e11d48'
+    };
+
+    const layerTitik = L.layerGroup().addTo(map);
+    let pinPilih = null;
+
+    map.on('click', (e) => {
+      const lat = e.latlng.lat.toFixed(5);
+      const lng = e.latlng.lng.toFixed(5);
+      document.getElementById('lat').value = lat;
+      document.getElementById('lng').value = lng;
+      if (pinPilih) map.removeLayer(pinPilih);
+      pinPilih = L.marker([lat, lng]).addTo(map).bindPopup('Titik analisis dipilih').openPopup();
+    });
+
+    function tambahMarker(lat, lng, nama, jenis, skor, status) {
+      const color = warnaStatus[status] || '#3b82f6';
+      L.circleMarker([lat, lng], {
+        radius: 10, fillColor: color, color: '#fff', weight: 2, fillOpacity: 0.9
+      }).bindPopup(`
+        <div style="font-size:12px;">
+          <b>${nama}</b><br>${jenis}<br>
+          Risiko: <b style="color:${color}">${status} (${skor}%)</b>
+        </div>
+      `).addTo(layerTitik);
+    }
+
+    async function muatData() {
+      const resRules = await fetch('rules.json');
+      rulesData = await resRules.json();
+
+      const wadah = document.getElementById('formParameter');
+      rulesData.parameter.forEach(p => {
+        const opsiHtml = p.opsi.map(o => `<option value="${o.skor}">${o.label}</option>`).join('');
+        wadah.innerHTML += `
+          <div class="p-3 border rounded-lg bg-slate-50">
+            <div class="flex justify-between text-xs font-semibold mb-1">
+              <span>${p.kode} - ${p.nama}</span>
+              <span class="text-slate-500">Bobot: ${(p.bobot * 100).toFixed(0)}%</span>
+            </div>
+            <select id="${p.kode}" class="w-full border rounded px-2.5 py-1.5 text-sm bg-white">${opsiHtml}</select>
+          </div>
+        `;
+      });
+
+      const resGeo = await fetch('wilayah.geojson');
+      const geoData = await resGeo.json();
+      geoData.features.forEach(f => {
+        const [lng, lat] = f.geometry.coordinates;
+        const prop = f.properties;
+        tambahMarker(lat, lng, prop.nama, prop.jenis, prop.skor, prop.status);
+      });
+    }
+
+    function hitungRisiko() {
+      if (!rulesData) return;
+      const nama = document.getElementById('namaLokasi').value.trim() || 'Lokasi Tanpa Nama';
+      const jenis = document.getElementById('jenisBahaya').value;
+      const lat = parseFloat(document.getElementById('lat').value);
+      const lng = parseFloat(document.getElementById('lng').value);
+
+      let totalSkor = 0;
+      const logs = [];
+
+      rulesData.parameter.forEach(p => {
+        const skorUser = parseFloat(document.getElementById(p.kode).value);
+        const kontribusi = skorUser * p.bobot;
+        totalSkor += kontribusi;
+        logs.push(`[${p.kode}] Skor (${skorUser}) × Bobot (${p.bobot}) = ${kontribusi.toFixed(4)}`);
+      });
+
+      const persentase = parseFloat((totalSkor * 100).toFixed(2));
+      logs.push(`---------------------------------`);
+      logs.push(`Total Indeks Risiko = ${totalSkor.toFixed(4)} × 100 = ${persentase}%`);
+
+      const hasilAturan = rulesData.aturan_risiko.find(a => persentase >= a.min && persentase <= a.max) || rulesData.aturan_risiko[0];
+      logs.push(`Aturan Cocok: ${hasilAturan.status} (rentang ${hasilAturan.min}% – ${hasilAturan.max}%)`);
+
+      const listRekomendasi = hasilAturan.rekomendasi.map(r => `<li>${r}</li>`).join('');
+      document.getElementById('kotakHasil').innerHTML = `
+        <h2 class="text-lg font-bold border-b pb-2 mb-3">Hasil Analisis Pakar</h2>
+        <div class="p-4 rounded-lg border-2 mb-4" style="border-color:${hasilAturan.warna}; background:${hasilAturan.warna}15;">
+          <div class="flex justify-between items-center">
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wider">${jenis}</p>
+              <h3 class="text-2xl font-extrabold" style="color:${hasilAturan.warna}">RISIKO ${hasilAturan.status}</h3>
+              <p class="text-xs text-slate-600 mt-1">${nama} (${lat}, ${lng})</p>
+            </div>
+            <div class="text-right bg-white px-4 py-2 rounded-lg border">
+              <span class="text-xs text-slate-500 block">Skor Risiko</span>
+              <span class="text-2xl font-bold">${persentase}%</span>
+            </div>
+          </div>
+        </div>
+        <h4 class="font-bold text-sm mb-2">Rekomendasi Mitigasi:</h4>
+        <ul class="list-disc pl-5 text-sm space-y-1">${listRekomendasi}</ul>
+      `;
+
+      document.getElementById('logPerhitungan').innerHTML = logs.map(l => `<div>${l}</div>`).join('');
+      tambahMarker(lat, lng, nama, jenis, persentase, hasilAturan.status);
+      map.setView([lat, lng], 11);
+    }
+
+    muatData();
+  </script>
+</body>
+</html>

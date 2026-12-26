@@ -1,0 +1,35 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "nama": "Kawasan Cisarua, Kab. Bogor",
+        "jenis": "Potensi Longsor",
+        "skor": 78.5,
+        "status": "TINGGI"
+      },
+      "geometry": { "type": "Point", "coordinates": [106.9355, -6.6789] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "nama": "Area Bantaran Ciliwung, Kota Bogor",
+        "jenis": "Potensi Banjir",
+        "skor": 68.0,
+        "status": "TINGGI"
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8019, -6.5971] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "nama": "Cekungan Bandung Selatan",
+        "jenis": "Potensi Banjir",
+        "skor": 86.2,
+        "status": "EKSTREM"
+      },
+      "geometry": { "type": "Point", "coordinates": [107.6191, -6.9932] }
+    }
+  ]
+}
